@@ -17,7 +17,13 @@ const MAPPING = {
   'house.fill': 'home',
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
+  'chevron.left': 'chevron-left',
   'chevron.right': 'chevron-right',
+  'bell.fill': 'notifications',
+  'list.clipboard.fill': 'assignment',
+  'person.fill': 'person',
+  'square.grid.2x2': 'grid-view',
+  'cart.fill': 'shopping-cart',
 } as IconMapping;
 
 /**

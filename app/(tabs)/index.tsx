@@ -1,98 +1,235 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  ImageBackground,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { initAuth, saveSession } from '@/lib/auth';
+import { decodeJwt, loginCaptain } from '@/lib/captainApi';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function LoginScreen() {
+  const router = useRouter();
 
-export default function HomeScreen() {
+  const [booting, setBooting]       = useState(true);
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword]     = useState('');
+  const [loading, setLoading]       = useState(false);
+
+  // Check for a stored session on mount
+  useEffect(() => {
+    initAuth().then(loggedIn => {
+      if (loggedIn) {
+        router.navigate('/home');
+      } else {
+        setBooting(false);
+      }
+    });
+  }, []);
+
+  const handleLogin = async () => {
+    if (!identifier.trim()) {
+      Alert.alert('Required', 'Please enter your mobile number or email.');
+      return;
+    }
+    if (!password.trim()) {
+      Alert.alert('Required', 'Please enter your password.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res    = await loginCaptain({
+        loginIdentifier: identifier.trim(),
+        password:        password.trim(),
+      });
+      const claims = decodeJwt(res.data.token);
+      await saveSession(res.data.token, {
+        id:           res.data.captain.id,
+        captainId:    claims.captain_id ?? res.data.captain.id,
+        name:         res.data.captain.name,
+        mobile:       res.data.captain.mobile,
+        email:        res.data.captain.email,
+        restaurantId: res.data.captain.restaurantId,
+      });
+      router.navigate('/home');
+    } catch (err: any) {
+      Alert.alert('Login Failed', err.message ?? 'Please check your credentials.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Splash while checking stored token
+  if (booting) {
+    return (
+      <View style={styles.splash}>
+        <ActivityIndicator size="large" color="#2D5A27" />
+      </View>
+    );
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <ImageBackground
+      source={{ uri: 'https://images.unsplash.com/photo-1543007630-9710e4a00a20?q=80&w=735&auto=format&fit=crop' }}
+      style={styles.bg}
+      blurRadius={4}
+    >
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="light-content" backgroundColor="transparent" />
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.card}>
+              <Text style={styles.title}>Captain Login</Text>
+              <Text style={styles.subtitle}>Sign in to manage your restaurant floor</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+              <View style={styles.field}>
+                <Text style={styles.label}>MOBILE / EMAIL</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter mobile number or email"
+                  placeholderTextColor="#7f7b8b"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  value={identifier}
+                  onChangeText={setIdentifier}
+                  editable={!loading}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>PASSWORD</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter your password"
+                  placeholderTextColor="#7f7b8b"
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                  editable={!loading}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.btn, loading && styles.btnDisabled]}
+                onPress={handleLogin}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                {loading
+                  ? <ActivityIndicator color="#ffffff" size="small" />
+                  : <Text style={styles.btnText}>Sign In</Text>
+                }
+              </TouchableOpacity>
+
+              <View style={styles.footer}>
+                <Text style={styles.footerText}>New captain? </Text>
+                <TouchableOpacity onPress={() => router.push('/register')}>
+                  <Text style={styles.footerLink}>Create Account</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  splash: {
+    flex: 1,
+    backgroundColor: '#0A1208',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
-  stepContainer: {
-    gap: 8,
+  bg:   { flex: 1 },
+  safe: { flex: 1, backgroundColor: 'rgba(10,18,8,0.75)' },
+  flex: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    padding: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  card: {
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: 'rgba(10,18,8,0.90)',
+    borderRadius: 28,
+    padding: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(124,179,66,0.20)',
+  },
+  title: {
+    color: '#F0F7EE',
+    fontSize: 30,
+    fontWeight: '800',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  subtitle: {
+    color: '#A0B89A',
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: 32,
+    lineHeight: 20,
+  },
+  field: {
+    marginBottom: 20,
+  },
+  label: {
+    color: '#7CB342',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  input: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(124,179,66,0.20)',
+    color: '#F0F7EE',
+    fontSize: 15,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
+  btn: {
+    backgroundColor: '#2D5A27',
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  btnDisabled: { opacity: 0.6 },
+  btnText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 22,
+  },
+  footerText: { color: '#A0B89A', fontSize: 14 },
+  footerLink: { color: '#7CB342', fontSize: 14, fontWeight: '700' },
 });
